@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+*.log
+coverage/
+
+# Quartz community plugins commit dist/ after building.
+# Do NOT add dist/ here.
