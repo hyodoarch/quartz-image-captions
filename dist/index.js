@@ -12898,6 +12898,65 @@ function captionWikilinksToMarkdown(value) {
   });
 }
 
+// src/protect.ts
+var protectedCaptionPrefix = "__QIC_CAPTION_";
+var protectedCaptionSuffix = "_END__";
+function encodeProtectedCaptionAlias(value) {
+  const encoded = Buffer.from(value, "utf8").toString("base64url");
+  return `${protectedCaptionPrefix}${encoded}${protectedCaptionSuffix}`;
+}
+function decodeProtectedCaptionAlias(value) {
+  if (!value.startsWith(protectedCaptionPrefix) || !value.endsWith(protectedCaptionSuffix)) {
+    return value;
+  }
+  const encoded = value.slice(
+    protectedCaptionPrefix.length,
+    -protectedCaptionSuffix.length
+  );
+  if (!/^[A-Za-z0-9_-]+$/.test(encoded)) {
+    return value;
+  }
+  try {
+    return Buffer.from(encoded, "base64url").toString("utf8");
+  } catch {
+    return value;
+  }
+}
+function protectCaptionMarkdownAliases(src) {
+  let result = "";
+  let cursor = 0;
+  while (cursor < src.length) {
+    const start = src.indexOf("![[", cursor);
+    if (start < 0) {
+      result += src.slice(cursor);
+      break;
+    }
+    result += src.slice(cursor, start);
+    const end = src.indexOf("]]", start + 3);
+    if (end < 0) {
+      result += src.slice(start);
+      break;
+    }
+    const body = src.slice(start + 3, end);
+    const pipeIndex = body.indexOf("|");
+    if (pipeIndex < 0) {
+      result += src.slice(start, end + 2);
+      cursor = end + 2;
+      continue;
+    }
+    const target = body.slice(0, pipeIndex);
+    const alias = body.slice(pipeIndex + 1);
+    if (alias.includes("[") || alias.includes("]")) {
+      const protectedAlias = encodeProtectedCaptionAlias(alias);
+      result += `![[${target}|${protectedAlias}]]`;
+    } else {
+      result += src.slice(start, end + 2);
+    }
+    cursor = end + 2;
+  }
+  return result;
+}
+
 // src/styles/image-captions.scss
 var image_captions_default = '.image-captions-figure {\n  margin: 0;\n  padding: 2px;\n  display: table;\n  max-width: 100%;\n  border-radius: 2px;\n}\n\n.image-captions-figure > img {\n  display: block;\n  max-width: 100%;\n  height: auto;\n  margin: 0;\n}\n\n.image-captions-caption {\n  margin: -5px 0 0;\n  padding: 3px 5px;\n  text-align: center;\n  display: table-caption;\n  caption-side: bottom;\n}\n\n.image-captions-figure,\n.image-captions-caption {\n  background: var(--lightgray, transparent);\n}\n\nfigure.image-captions-left,\nfigure.image-captions-figure:has(img[alt*="|left"]) {\n  float: left;\n  margin-right: 1em;\n}\n\nfigure.image-captions-right,\nfigure.image-captions-figure:has(img[alt*="|right"]) {\n  float: right;\n  margin-left: 1em;\n}\n\nfigure.image-captions-center,\nfigure.image-captions-figure:has(img[alt*="|center"]) {\n  margin-left: auto;\n  margin-right: auto;\n}';
 
@@ -12942,7 +13001,8 @@ function captionMarkdownChildren(markdown) {
 function makeFigure(image3, options) {
   if (isEmojiImage(image3)) return void 0;
   const src = propertyString(image3.properties?.src) ?? "";
-  const rawAlt = propertyString(image3.properties?.alt) ?? "";
+  const protectedAlt = propertyString(image3.properties?.alt) ?? "";
+  const rawAlt = decodeProtectedCaptionAlias(protectedAlt);
   const currentWidth = propertyString(image3.properties?.width);
   const currentHeight = propertyString(image3.properties?.height);
   const parsed = parseImageCaption(rawAlt, src, currentWidth, currentHeight, options);
@@ -13014,6 +13074,9 @@ var ImageCaptions = (userOptions) => {
   const options = { ...defaultOptions, ...userOptions };
   return {
     name: "ImageCaptions",
+    textTransform(_ctx, src) {
+      return protectCaptionMarkdownAliases(src);
+    },
     htmlPlugins() {
       return [rehypeImageCaptions(options)];
     },

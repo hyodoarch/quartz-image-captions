@@ -8,6 +8,10 @@ import type { QuartzTransformerPlugin } from "@quartz-community/types";
 
 import type { ImageCaptionsOptions } from "./types";
 import { captionWikilinksToMarkdown, parseImageCaption } from "./caption";
+import {
+  decodeProtectedCaptionAlias,
+  protectCaptionMarkdownAliases,
+} from "./protect";
 import styles from "./styles/image-captions.scss";
 
 const defaultOptions: ImageCaptionsOptions = {
@@ -77,7 +81,10 @@ function makeFigure(image: Element, options: ImageCaptionsOptions): Element | un
   if (isEmojiImage(image)) return undefined;
 
   const src = propertyString(image.properties?.src) ?? "";
-  const rawAlt = propertyString(image.properties?.alt) ?? "";
+
+  const protectedAlt = propertyString(image.properties?.alt) ?? "";
+  const rawAlt = decodeProtectedCaptionAlias(protectedAlt);
+
   const currentWidth = propertyString(image.properties?.width);
   const currentHeight = propertyString(image.properties?.height);
 
@@ -198,6 +205,10 @@ export const ImageCaptions: QuartzTransformerPlugin<Partial<ImageCaptionsOptions
 
   return {
     name: "ImageCaptions",
+
+    textTransform(_ctx, src) {
+      return protectCaptionMarkdownAliases(src);
+    },
 
     htmlPlugins(): PluggableList {
       return [rehypeImageCaptions(options)];
