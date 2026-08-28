@@ -25,9 +25,13 @@ Standard Markdown images are also supported:
 
 Multiple captioned images can be written consecutively without blank lines:
 
-```markdown
+```md
 ![[image1.jpg|Caption 1|left|280]]
 ![[image2.jpg|Caption 2|left|280]]
+```
+
+Each image is converted to its own `<figure>`, allowing multiple floated images to sit side by side when space permits.
+
 
 ### Caption Markdown
 
@@ -137,7 +141,9 @@ A captioned image becomes approximately:
 
 ## Compatibility / scope
 
-v0.1.0 focuses on standalone images, which is the normal Obsidian Image Captions use case. Existing captionless embeds such as `![[image.jpg]]` and `![[image.jpg|405]]` are left as normal images.
+v0.2.x supports standalone captioned images, multiple consecutive captioned images in the same paragraph, and Markdown links inside captions.
+
+Existing captionless embeds such as `![[image.jpg]]` and `![[image.jpg|405]]` are left as normal images.
 
 Text wrapping around floated images is intentionally left to the site's CSS.
 

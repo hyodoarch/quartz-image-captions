@@ -5,7 +5,9 @@
 - Added support for multiple captioned images in the same paragraph.
 - Consecutive images without blank lines can now each be converted to `<figure>`.
 - This allows multiple `left` or `right` images to sit side by side.
+- Added support for Markdown links inside Obsidian-style image captions.
 - Image-to-text wrapping behavior remains controlled by site CSS.
+
 
 ## 0.1.0
 

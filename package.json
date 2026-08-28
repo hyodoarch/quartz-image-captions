@@ -80,7 +80,7 @@
     "name": "image-captions",
     "displayName": "Image Captions",
     "category": "transformer",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "quartzVersion": ">=5.0.0",
     "dependencies": [],
     "defaultOrder": 35,
