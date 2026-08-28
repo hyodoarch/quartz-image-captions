@@ -12915,6 +12915,10 @@ function propertyString(value) {
 function isWhitespaceText(node2) {
   return node2.type === "text" && node2.value.trim() === "";
 }
+function isImageParagraphSeparator(node2) {
+  if (isWhitespaceText(node2)) return true;
+  return node2.type === "element" && node2.tagName === "br";
+}
 function isImageElement(node2) {
   return node2.type === "element" && node2.tagName === "img";
 }
@@ -12976,12 +12980,15 @@ function transformTree(root3, options) {
       const child = parent.children[index2];
       if (child?.type !== "element") continue;
       if (child.tagName === "p") {
-        const meaningful = child.children.filter((node2) => !isWhitespaceText(node2));
-        const onlyChild = meaningful[0];
-        if (meaningful.length === 1 && onlyChild && isImageElement(onlyChild)) {
-          const figure = makeFigure(onlyChild, options);
-          if (figure) {
-            parent.children[index2] = figure;
+        const meaningful = child.children.filter(
+          (node2) => !isImageParagraphSeparator(node2)
+        );
+        const images = meaningful.filter(isImageElement);
+        if (meaningful.length > 0 && images.length === meaningful.length) {
+          const figures = images.map((image3) => makeFigure(image3, options));
+          if (figures.length > 0 && figures.every((figure) => figure !== void 0)) {
+            parent.children.splice(index2, 1, ...figures);
+            index2 += figures.length - 1;
             continue;
           }
         }

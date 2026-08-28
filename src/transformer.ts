@@ -26,6 +26,12 @@ function isWhitespaceText(node: RootContent): node is Text {
   return node.type === "text" && node.value.trim() === "";
 }
 
+function isImageParagraphSeparator(node: RootContent): boolean {
+  if (isWhitespaceText(node)) return true;
+
+  return node.type === "element" && node.tagName === "br";
+}
+
 function isImageElement(node: RootContent): node is Element {
   return node.type === "element" && node.tagName === "img";
 }
@@ -129,12 +135,28 @@ function transformTree(root: Root, options: ImageCaptionsOptions): void {
       // Preferred case: Markdown produces <p><img></p> for a standalone image.
       // Replacing the whole paragraph avoids invalid <p><figure> nesting.
       if (child.tagName === "p") {
-        const meaningful = child.children.filter((node) => !isWhitespaceText(node));
-        const onlyChild = meaningful[0];
-        if (meaningful.length === 1 && onlyChild && isImageElement(onlyChild)) {
-          const figure = makeFigure(onlyChild, options);
-          if (figure) {
-            parent.children[index] = figure;
+        const meaningful = child.children.filter(
+          (node) => !isImageParagraphSeparator(node),
+        );
+
+        const images = meaningful.filter(isImageElement);
+
+        // p の内容が画像だけなら、
+        // 1枚でも複数枚でもそれぞれ figure に変換する
+        if (meaningful.length > 0 && images.length === meaningful.length) {
+          const figures = images.map((image) => makeFigure(image, options));
+
+          // すべてキャプション付き画像だった場合だけ変換する。
+          // captionなし画像を含む場合は従来の p をそのまま残す。
+          if (
+            figures.length > 0 &&
+            figures.every((figure): figure is Element => figure !== undefined)
+          ) {
+            parent.children.splice(index, 1, ...figures);
+
+            // 追加した figure 分だけ index を進める
+            index += figures.length - 1;
+
             continue;
           }
         }
