@@ -1,6 +1,6 @@
 {
   "name": "quartz-image-captions",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Quartz v5 transformer compatible with Obsidian Image Captions notation.",
   "type": "module",
   "license": "MIT",

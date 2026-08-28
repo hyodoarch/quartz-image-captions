@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Added support for multiple captioned images in the same paragraph.
+- Consecutive images without blank lines can now each be converted to `<figure>`.
+- This allows multiple `left` or `right` images to sit side by side.
+- Image-to-text wrapping behavior remains controlled by site CSS.
+
 ## 0.1.0
 
 - Initial Quartz v5 transformer scaffold.
