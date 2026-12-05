@@ -79,7 +79,7 @@ If you use `|left`, `|center`, or `|right` and want those tokens removed from th
 plugins:
   - source: github:YOUR_GITHUB_ID/quartz-image-captions
     enabled: true
-    order: 35
+    order: 45
     options:
       captionRegex: "^([^|]+)"
 ```
@@ -96,20 +96,25 @@ Recommended configuration:
 
 ```yaml
 plugins:
-  - source: "@quartz-community/obsidian-flavored-markdown"
+  - source: "@quartz-community/github-flavored-markdown"
     enabled: true
     order: 30
 
-  - source: github:YOUR_GITHUB_ID/quartz-image-captions
-    enabled: true
-    order: 35
-    options:
-      captionRegex: "^([^|]+)"
-
-  - source: "@quartz-community/github-flavored-markdown"
+  - source: "@quartz-community/obsidian-flavored-markdown"
     enabled: true
     order: 40
+
+  - source: github:YOUR_GITHUB_ID/quartz-image-captions
+    enabled: true
+    order: 45
+    after:
+      - obsidian-flavored-markdown
+    options:
+      captionRegex: "^([^|]+)"
 ```
+
+If an existing configuration specifies `order: 35`, update it to `45`; the new
+default does not override explicit orders.
 
 ## Development
 
@@ -144,6 +149,13 @@ A captioned image becomes approximately:
 v0.2.x supports standalone captioned images, multiple consecutive captioned images in the same paragraph, and Markdown links inside captions.
 
 Existing captionless embeds such as `![[image.jpg]]` and `![[image.jpg|405]]` are left as normal images.
+
+Supports both legacy bare images and the Obsidian image-embed wrappers used by
+Quartz 5.3+. Wrapped images retain their embed classes and attributes on the
+generated figure, with the image still a direct child for existing CSS selectors.
+
+Modern Obsidian embeds whose alt text equals their original image path are treated
+as captionless. Use `%` or `%.%` for an explicit filename caption.
 
 Text wrapping around floated images is intentionally left to the site's CSS.
 

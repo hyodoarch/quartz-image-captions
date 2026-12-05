@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Fix captions for modern Obsidian image-embed wrappers while preserving legacy images, embed metadata, sizing, and existing CSS selectors.
+- Restore protected caption aliases even when images remain inline.
+- Change the default order to 45, after GitHub Flavored Markdown (30) and Obsidian Flavored Markdown (40).
+
 ## 0.2.0
 
 - Added support for multiple captioned images in the same paragraph.

@@ -83,7 +83,7 @@
     "version": "0.2.0",
     "quartzVersion": ">=5.0.0",
     "dependencies": [],
-    "defaultOrder": 35,
+    "defaultOrder": 45,
     "defaultEnabled": true,
     "defaultOptions": {
       "captionRegex": "",
