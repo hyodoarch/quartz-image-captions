@@ -12981,13 +12981,27 @@ function isImageParagraphSeparator(node2) {
 function isImageElement(node2) {
   return node2.type === "element" && node2.tagName === "img";
 }
+function elementClasses(node2) {
+  const className = node2.properties.className;
+  return Array.isArray(className) ? className.map(String) : typeof className === "string" ? className.split(/\s+/) : [];
+}
+function isImageEmbed(node2) {
+  const classes = elementClasses(node2);
+  return node2.tagName === "span" && classes.includes("internal-embed") && classes.includes("image-embed");
+}
+function embeddedImage(node2) {
+  if (node2.type !== "element") return void 0;
+  if (node2.tagName === "img") return node2;
+  if (!isImageEmbed(node2)) return void 0;
+  const meaningful = node2.children.filter((child) => !isWhitespaceText(child));
+  const image3 = meaningful[0];
+  return meaningful.length === 1 && image3 && isImageElement(image3) ? image3 : void 0;
+}
 function isElementContent(node2) {
   return node2.type !== "doctype";
 }
 function isEmojiImage(node2) {
-  const className = node2.properties?.className;
-  const classes = Array.isArray(className) ? className.map(String) : className == null ? [] : [String(className)];
-  return classes.includes("emoji");
+  return elementClasses(node2).includes("emoji");
 }
 function captionMarkdownChildren(markdown) {
   const processor = unified().use(remarkParse).use(remarkGfm).use(remarkRehype);
@@ -12998,20 +13012,25 @@ function captionMarkdownChildren(markdown) {
   }
   return hast.children.filter(isElementContent);
 }
-function makeFigure(image3, options) {
-  if (isEmojiImage(image3)) return void 0;
+function makeFigure(container, options) {
+  const image3 = embeddedImage(container);
+  if (!image3 || isEmojiImage(image3)) return void 0;
   const src = propertyString(image3.properties?.src) ?? "";
   const protectedAlt = propertyString(image3.properties?.alt) ?? "";
   const rawAlt = decodeProtectedCaptionAlias(protectedAlt);
-  const currentWidth = propertyString(image3.properties?.width);
-  const currentHeight = propertyString(image3.properties?.height);
+  if (container !== image3 && rawAlt === propertyString(container.properties.src)) {
+    return void 0;
+  }
+  const currentWidth = propertyString(image3.properties?.width ?? container.properties.width);
+  const currentHeight = propertyString(image3.properties?.height ?? container.properties.height);
   const parsed = parseImageCaption(rawAlt, src, currentWidth, currentHeight, options);
-  image3.properties = {
-    ...image3.properties,
-    alt: parsed.imageAlt
+  const captionedImage = {
+    ...image3,
+    properties: { ...image3.properties, alt: parsed.imageAlt }
   };
-  if (parsed.width && parsed.width !== "auto") image3.properties.width = parsed.width;
-  if (parsed.height && parsed.height !== "auto") image3.properties.height = parsed.height;
+  if (parsed.width && parsed.width !== "auto") captionedImage.properties.width = parsed.width;
+  if (parsed.height && parsed.height !== "auto") captionedImage.properties.height = parsed.height;
+  if (container === image3) image3.properties = captionedImage.properties;
   if (!parsed.caption) return void 0;
   const captionSource = options.enableCaptionWikilinks ? captionWikilinksToMarkdown(parsed.caption) : parsed.caption;
   const captionChildren = options.enableCaptionMarkdown ? captionMarkdownChildren(captionSource) : [{ type: "text", value: captionSource }];
@@ -13025,27 +13044,72 @@ function makeFigure(image3, options) {
     },
     children: captionChildren
   };
-  return {
+  const figure = {
+    ...container !== image3 ? container : {},
     type: "element",
     tagName: "figure",
     properties: {
-      className: classes
+      ...container !== image3 ? container.properties : {},
+      className: [
+        .../* @__PURE__ */ new Set([...classes, ...container !== image3 ? elementClasses(container) : []])
+      ]
     },
-    children: [image3, figcaption]
+    children: container === image3 ? [captionedImage, figcaption] : [
+      ...container.children.map((child) => child === image3 ? captionedImage : child),
+      figcaption
+    ]
   };
+  if (container !== image3) {
+    figure.properties.alt = parsed.imageAlt;
+    if (parsed.width && parsed.width !== "auto") figure.properties.width = parsed.width;
+    if (parsed.height && parsed.height !== "auto") figure.properties.height = parsed.height;
+  }
+  return figure;
 }
 function transformTree(root3, options) {
-  const walk = (parent, insideParagraph = false) => {
+  const restoreAliases = (parent) => {
+    for (const child of parent.children) {
+      if (child.type !== "element") continue;
+      if (isImageElement(child) || isImageEmbed(child)) {
+        const alt = propertyString(child.properties.alt);
+        if (alt !== void 0) {
+          const decoded = decodeProtectedCaptionAlias(alt);
+          if (decoded !== alt) child.properties.alt = decoded;
+        }
+      }
+      restoreAliases(child);
+    }
+  };
+  restoreAliases(root3);
+  const flowParents = /* @__PURE__ */ new Set([
+    "div",
+    "section",
+    "article",
+    "main",
+    "aside",
+    "nav",
+    "header",
+    "footer",
+    "blockquote",
+    "li",
+    "dd",
+    "td",
+    "th",
+    "details",
+    "dialog"
+  ]);
+  const walk = (parent, insideFigure = false) => {
+    const allowsFigure = !insideFigure && (parent.type === "root" || flowParents.has(parent.tagName));
     for (let index2 = 0; index2 < parent.children.length; index2 += 1) {
       const child = parent.children[index2];
       if (child?.type !== "element") continue;
-      if (child.tagName === "p") {
-        const meaningful = child.children.filter(
-          (node2) => !isImageParagraphSeparator(node2)
+      if (child.tagName === "p" && allowsFigure) {
+        const meaningful = child.children.filter((node2) => !isImageParagraphSeparator(node2));
+        const images = meaningful.filter(
+          (node2) => node2.type === "element" && embeddedImage(node2) !== void 0
         );
-        const images = meaningful.filter(isImageElement);
         if (meaningful.length > 0 && images.length === meaningful.length) {
-          const figures = images.map((image3) => makeFigure(image3, options));
+          const figures = images.map((node2) => makeFigure(node2, options));
           if (figures.length > 0 && figures.every((figure) => figure !== void 0)) {
             parent.children.splice(index2, 1, ...figures);
             index2 += figures.length - 1;
@@ -13053,14 +13117,14 @@ function transformTree(root3, options) {
           }
         }
       }
-      if (child.tagName === "img" && !insideParagraph) {
+      if (allowsFigure && embeddedImage(child)) {
         const figure = makeFigure(child, options);
         if (figure) {
           parent.children[index2] = figure;
           continue;
         }
       }
-      walk(child, insideParagraph || child.tagName === "p");
+      walk(child, insideFigure || child.tagName === "figure");
     }
   };
   walk(root3);
